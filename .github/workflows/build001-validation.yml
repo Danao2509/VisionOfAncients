@@ -1,0 +1,34 @@
+name: Build 001 - Godot validation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Import project and validate scripts
+        run: godot --headless --editor --path . --quit
+
+      - name: Launch main scene headlessly
+        run: godot --headless --path . --quit-after 3
+
+      - name: Package demo source
+        run: |
+          cd ..
+          zip -r vision-of-ancients-build001-source.zip VisionOfAncients -x "VisionOfAncients/.git/*"
+
+      - name: Upload source demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-of-ancients-build001-source
+          path: ../vision-of-ancients-build001-source.zip
+          if-no-files-found: error
+          retention-days: 14
