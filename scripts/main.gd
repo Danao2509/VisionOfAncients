@@ -58,6 +58,13 @@ func diamond(p: Vector2, color: Color) -> void:
     draw_colored_polygon(pts, color)
     draw_polyline(PackedVector2Array([pts[0],pts[1],pts[2],pts[3],pts[0]]), Color("#263c35"), 1.0, true)
 
+func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+    var pts := PackedVector2Array()
+    for i in range(24):
+        var a := TAU * float(i) / 24.0
+        pts.append(center + Vector2(cos(a)*radii.x, sin(a)*radii.y))
+    draw_colored_polygon(pts, color)
+
 func village_person(p: Vector2, color: Color, label: String) -> void:
     draw_ellipse(p+Vector2(0,12), Vector2(12,5), Color(0,0,0,0.28))
     draw_rect(Rect2(p+Vector2(-7,-3), Vector2(14,18)), color)
