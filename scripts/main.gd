@@ -232,11 +232,13 @@ func _build_camera() -> void:
     camera = Camera3D.new()
     camera.name = "Isometric_camera"
     camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-    camera.size = 15.5
-    camera.position = Vector3(12.5, 14.5, 15.0)
-    camera.look_at(Vector3(0.0, 1.0, 0.0), Vector3.UP)
+    camera.size = 19.0
+    camera.near = 0.1
+    camera.far = 250.0
     add_child(camera)
-    camera.current = true
+    camera.position = Vector3(15.0, 18.0, 17.0)
+    camera.look_at(Vector3(0.0, 0.8, 0.0), Vector3.UP)
+    camera.make_current()
 
 func _build_units() -> void:
     _add_unit("Aren", 0, Vector2i(4,5), 34, 34, mats.hero)
