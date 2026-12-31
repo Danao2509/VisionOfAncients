@@ -38,3 +38,5 @@ Build 027 — orientation paysage Android et initialisation caméra isométrique
 Build 029 — intégration du décor 3D Valclair exporté depuis Higgsfield (GLB) dans Godot.
 
 Build 032 — rotation de 90 degrés sur l'axe X du décor GLB Valclair pour remettre le sol à plat et l'aligner sur la grille tactique.
+
+Build 033 — décor Valclair corrigé à la source dans Higgsfield : conversion globale Y-up vers Z-up (rotation X +90°), terrain à plat ; suppression de la rotation compensatoire dans Godot ; intégration du GLB réexporté révision 4.
