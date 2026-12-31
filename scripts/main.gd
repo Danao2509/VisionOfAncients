@@ -241,7 +241,7 @@ func enemy_turn() -> void:
         var best := 999
         for j in range(3):
             if units[j].alive:
-                var d := abs(units[i].cell.x-units[j].cell.x)+abs(units[i].cell.y-units[j].cell.y)
+                var d: int = abs(units[i].cell.x-units[j].cell.x)+abs(units[i].cell.y-units[j].cell.y)
                 if d < best:
                     best = d
                     nearest = j
