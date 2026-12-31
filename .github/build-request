@@ -21,3 +21,5 @@ retry-after-explicit-keystore-preset-options: 2026-12-31
 retry-after-workflow-repair-and-keystore-options: 2026-12-31
 
 retry-after-python-runtime-fix: 2026-12-31
+
+retry-after-enable-etc2-astc-compression: 2026-12-31
