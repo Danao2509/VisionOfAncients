@@ -34,3 +34,5 @@ Build 004 — icône projet définie et contrôle/chemin APK corrigés.
 Build 005 — correction du chemin de l'archive source après validation APK Build 25.
 
 Build 027 — orientation paysage Android et initialisation caméra isométrique corrigées après retour visuel APK.
+
+Build 029 — intégration du décor 3D Valclair exporté depuis Higgsfield (GLB) dans Godot.
