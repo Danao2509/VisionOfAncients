@@ -88,6 +88,65 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
           test -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          path = Path("export_presets.cfg")
+          text = path.read_text()
+          values = {
+              'keystore/debug': os.environ["GODOT_ANDROID_KEYSTORE_DEBUG_PATH"],
+              'keystore/debug_user': os.environ["GODOT_ANDROID_KEYSTORE_DEBUG_USER"],
+              'keystore/debug_password': os.environ["GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD"],
+          }
+          for key, value in values.items():
+              import re
+              text, count = re.subn(rf'^{re.escape(key)}=".*"          preflight_status=$?
+          echo "GODOT_PREFLIGHT_EXIT=$preflight_status"
+          cat diagnostics/godot-export-preflight.log
+          set +e
+          godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build001.apk > diagnostics/godot-android-export.log 2>&1
+          export_status=$?
+          set -e
+          echo "GODOT_EXPORT_EXIT=$export_status"
+          cat diagnostics/godot-android-export.log
+          if [ "$preflight_status" -ne 0 ] || [ "$export_status" -ne 0 ] || [ ! -s build/VisionOfAncients-Build001.apk ]; then
+            echo "APK export failed; diagnostic logs will be uploaded."
+            exit 1
+          fi
+
+      - name: Upload internal diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-of-ancients-build001-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-of-ancients-build001-android-apk
+          path: build/VisionOfAncients-Build001.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package demo source
+        run: zip -r vision-of-ancients-build001-source.zip . -x ".git/*" ".godot/*" "build/*"
+
+      - name: Upload source demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-of-ancients-build001-source
+          path: vision-of-ancients-build001-source.zip
+          if-no-files-found: error
+          retention-days: 14
+, f'{key}="{value}"', text, flags=re.M)
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one {key} option, found {count}")
+          path.write_text(text)
+          print("ANDROID_PRESET_KEYSTORE_OPTIONS=CONFIGURED")
+          PY
           godot --headless --editor --path . --quit --verbose > diagnostics/godot-export-preflight.log 2>&1
           preflight_status=$?
           echo "GODOT_PREFLIGHT_EXIT=$preflight_status"
