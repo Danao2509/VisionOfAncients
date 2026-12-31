@@ -1,5 +1,4 @@
-# Strict Godot validation and source artifact packaging
-name: Build 001 - Godot validation
+name: Build 001 - Android APK
 
 on:
   push:
@@ -7,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  validate:
+  build:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.3
@@ -35,8 +34,24 @@ jobs:
             exit 1
           fi
 
+      - name: Export Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build001.apk 2>&1 | tee godot-android-export.log
+          test -s build/VisionOfAncients-Build001.apk
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-of-ancients-build001-android-apk
+          path: build/VisionOfAncients-Build001.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Package demo source
-        run: zip -r vision-of-ancients-build001-source.zip . -x ".git/*" ".godot/*"
+        run: zip -r vision-of-ancients-build001-source.zip . -x ".git/*" ".godot/*" "build/*"
 
       - name: Upload source demo
         uses: actions/upload-artifact@v4
