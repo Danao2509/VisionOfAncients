@@ -32,3 +32,5 @@ Build 003 — correction des types GDScript après échec de validation Build 00
 Build 004 — icône projet définie et contrôle/chemin APK corrigés.
 
 Build 005 — correction du chemin de l'archive source après validation APK Build 25.
+
+Build 027 — orientation paysage Android et initialisation caméra isométrique corrigées après retour visuel APK.
