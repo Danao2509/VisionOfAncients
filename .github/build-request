@@ -7,3 +7,5 @@ retry-after-sdkmanager-pipe-fix
 retry-after-android33-sdk-and-preflight
 
 retry-after-explicit-min-target-sdk
+
+retry-after-remove-nongradle-sdk-overrides
