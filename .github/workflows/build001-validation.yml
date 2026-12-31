@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           apt-get update
-          apt-get install -y --no-install-recommends openjdk-17-jdk-headless curl unzip
+          apt-get install -y --no-install-recommends openjdk-17-jdk-headless curl unzip python3
           export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           export ANDROID_HOME="${ANDROID_HOME:-/usr/lib/android-sdk}"
