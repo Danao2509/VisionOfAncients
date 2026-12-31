@@ -11,3 +11,5 @@ retry-after-explicit-min-target-sdk
 retry-after-remove-nongradle-sdk-overrides
 
 Internal Android diagnostic run: 2026-12-31
+
+Expose full Godot export failure output: 2026-12-31
