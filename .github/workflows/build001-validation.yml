@@ -1,3 +1,4 @@
+# Strict Godot validation and source artifact packaging
 name: Build 001 - Godot validation
 
 on:
