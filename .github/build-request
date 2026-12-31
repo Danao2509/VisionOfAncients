@@ -3,3 +3,5 @@ Explicit build request approved by user on 2026-12-31. Retry after correcting Go
 retry-after-sdk-fix
 
 retry-after-sdkmanager-pipe-fix
+
+retry-after-android33-sdk-and-preflight
