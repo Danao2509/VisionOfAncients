@@ -24,7 +24,6 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          # sdkmanager may close stdin after accepting all licenses; tolerate yes receiving SIGPIPE (141).
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "platforms;android-34" "build-tools;33.0.2" "build-tools;34.0.0" "ndk;23.2.8568313"
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable" "$HOME/.android" "$HOME/.config/godot"
@@ -85,6 +84,10 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p build diagnostics
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
+          test -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
           godot --headless --editor --path . --quit --verbose > diagnostics/godot-export-preflight.log 2>&1
           preflight_status=$?
           echo "GODOT_PREFLIGHT_EXIT=$preflight_status"
