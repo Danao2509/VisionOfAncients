@@ -349,9 +349,9 @@ func _refresh_grid() -> void:
     for z in range(GRID_H):
         for x in range(GRID_W):
             var cell := Vector2i(x,z)
-            var distance := abs(x-origin.x) + abs(z-origin.y)
+            var distance: int = abs(x-origin.x) + abs(z-origin.y)
             var idx := _unit_at(cell)
-            var is_enemy := idx >= 0 and units[idx].team == 1
+            var is_enemy: bool = idx >= 0 and units[idx].team == 1
             if distance <= 3 and idx < 0:
                 _box(grid_root, "Move_%d_%d" % [x,z], Vector3(0.90, 0.035, 0.90), Vector3(float(x)-5.5, _height_for(cell)+0.13, float(z)-4.5), mats.move, 0.0)
             elif is_enemy and distance <= 1:
@@ -404,7 +404,7 @@ func _handle_tap(pos: Vector2) -> void:
             _attack_target(idx)
     elif actions > 0:
         var current: Vector2i = units[selected].cell
-        var distance := abs(cell.x-current.x) + abs(cell.y-current.y)
+        var distance: int = abs(cell.x-current.x) + abs(cell.y-current.y)
         if distance <= 3 and _height_for(cell) <= _height_for(current) + 1.25:
             units[selected].cell = cell
             var p := _cell_world(cell)
@@ -459,7 +459,7 @@ func _enemy_turn() -> void:
         var best := 999
         for j in range(3):
             if units[j].alive:
-                var d := abs(units[i].cell.x-units[j].cell.x) + abs(units[i].cell.y-units[j].cell.y)
+                var d: int = abs(units[i].cell.x-units[j].cell.x) + abs(units[i].cell.y-units[j].cell.y)
                 if d < best:
                     best = d
                     nearest = j
