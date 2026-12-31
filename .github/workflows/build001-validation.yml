@@ -89,8 +89,10 @@ jobs:
           preflight_status=$?
           echo "GODOT_PREFLIGHT_EXIT=$preflight_status"
           cat diagnostics/godot-export-preflight.log
+          set +e
           godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build001.apk > diagnostics/godot-android-export.log 2>&1
           export_status=$?
+          set -e
           echo "GODOT_EXPORT_EXIT=$export_status"
           cat diagnostics/godot-android-export.log
           if [ "$preflight_status" -ne 0 ] || [ "$export_status" -ne 0 ] || [ ! -s build/VisionOfAncients-Build001.apk ]; then
