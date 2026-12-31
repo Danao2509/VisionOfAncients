@@ -15,3 +15,5 @@ Internal Android diagnostic run: 2026-12-31
 Expose full Godot export failure output: 2026-12-31
 
 retry-after-explicit-debug-keystore-env: 2026-12-31
+
+retry-after-explicit-keystore-preset-options: 2026-12-31
