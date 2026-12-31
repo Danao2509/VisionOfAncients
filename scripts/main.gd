@@ -16,7 +16,7 @@ var reset_button: Button
 var units: Array[Dictionary] = []
 var selected := 0
 var actions := 2
-var mode := "battle"
+var camera_zoomed := false
 var message := "Valclair — sélectionne un héros puis une case bleue."
 var grid_root: Node3D
 var unit_root: Node3D
@@ -213,7 +213,8 @@ func _build_stairs() -> void:
 func _build_lighting() -> void:
     var world := WorldEnvironment.new()
     var env := Environment.new()
-    env.background_mode = Environment.BG_SKY
+    env.background_mode = Environment.BG_COLOR
+    env.background_color = Color("#817e70")
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color("#b7c0b0")
     env.ambient_light_energy = 0.55
@@ -288,8 +289,8 @@ func _build_ui() -> void:
     battle_button = Button.new()
     battle_button.position = Vector2(785, 12)
     battle_button.size = Vector2(155, 42)
-    battle_button.text = "RETOUR AU VILLAGE" if mode == "battle" else "ALLER AU COMBAT"
-    battle_button.pressed.connect(_toggle_mode)
+    battle_button.text = "DÉZOOMER" if camera_zoomed else "ZOOMER"
+    battle_button.pressed.connect(_toggle_camera_zoom)
     layer.add_child(battle_button)
     var bottom := ColorRect.new()
     bottom.color = Color(0.035, 0.055, 0.07, 0.92)
@@ -326,7 +327,7 @@ func _refresh_ui() -> void:
     if ui_status:
         ui_status.text = message
     if battle_button:
-        battle_button.text = "RETOUR AU VILLAGE" if mode == "battle" else "ALLER AU COMBAT"
+        battle_button.text = "DÉZOOMER" if camera_zoomed else "ZOOMER"
     var label := get_node_or_null("HUD/UnitLabel") as Label
     if label and units.size() > 0:
         var u: Dictionary = units[selected]
@@ -334,16 +335,15 @@ func _refresh_ui() -> void:
     if attack_button:
         attack_button.disabled = actions <= 0
 
-func _toggle_mode() -> void:
-    mode = "village" if mode == "battle" else "battle"
-    message = "Valclair est sous la menace. Prépare tes héros !" if mode == "village" else "La garnison ennemie bloque le passage !"
-    _refresh_grid()
-    _refresh_ui()
+func _toggle_camera_zoom() -> void:
+    camera_zoomed = not camera_zoomed
+    camera.size = 17.5 if camera_zoomed else 14.5
+    battle_button.text = "DÉZOOMER" if camera_zoomed else "ZOOMER"
 
 func _refresh_grid() -> void:
     for child in grid_root.get_children():
         child.queue_free()
-    if mode != "battle" or units.is_empty():
+    if units.is_empty():
         return
     var origin: Vector2i = units[selected].cell
     for z in range(GRID_H):
@@ -390,7 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
         _handle_tap(event.position)
 
 func _handle_tap(pos: Vector2) -> void:
-    if mode != "battle" or pos.y < 66.0 or pos.y > 485.0:
+    if pos.y < 66.0 or pos.y > 485.0:
         return
     var cell := _screen_to_cell(pos)
     if cell.x < 0:
