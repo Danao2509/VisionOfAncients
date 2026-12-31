@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - ".github/build-request"
+      - "scripts/main.gd"
+      - "scenes/main.tscn"
 
 jobs:
   build:
