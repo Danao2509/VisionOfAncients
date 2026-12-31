@@ -28,3 +28,5 @@ retry-after-enable-etc2-astc-compression: 2026-12-31
 Build 002 — nouvelle maquette 3D isométrique validée pour export Android : 2026-12-31
 
 Build 003 — correction des types GDScript après échec de validation Build 002.
+
+Build 004 — icône projet définie et contrôle/chemin APK corrigés.
