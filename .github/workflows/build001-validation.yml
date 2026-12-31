@@ -2,6 +2,9 @@ name: Build 001 - Android APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/build-request"
 
 jobs:
   build:
