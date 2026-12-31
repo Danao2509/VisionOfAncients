@@ -9,6 +9,7 @@ on:
       - "scenes/main.tscn"
       - "project.godot"
       - "icon.svg"
+      - "assets/valclair.glb"
 
 jobs:
   build:
@@ -51,6 +52,15 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download Valclair 3D environment from Higgsfield
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          curl -fL --retry 2 'https://695d5a9fc666e505559765690b5db7dd.r2.cloudflarestorage.com/3d-scene-builder/projects/445c1051-ef12-4923-9eb1-8c43a76f8a5a/revisions/00000002-valclair-detailed-environment-pass-01/preview.glb?X-Amz-Expires=900&X-Amz-Date=20261231T082732Z&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=f4fb15da414147020cebc9c7007b912d%2F20261231%2Fauto%2Fs3%2Faws4_request&X-Amz-SignedHeaders=host&X-Amz-Signature=9af956241cb66a582635a087d49424f2214ae16e386b8792d249b003cff13749' -o assets/valclair.glb
+          test -s assets/valclair.glb
+          echo "HIGGSFIELD_GLB_BYTES=$(wc -c < assets/valclair.glb)"
 
       - name: Import project and validate scripts
         shell: bash
