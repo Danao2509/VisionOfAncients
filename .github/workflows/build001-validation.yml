@@ -1,4 +1,4 @@
-name: Build 001 - Android APK
+name: Build 002 - Android APK
 
 on:
   workflow_dispatch:
@@ -111,7 +111,7 @@ jobs:
           echo "GODOT_PREFLIGHT_EXIT=$preflight_status"
           cat diagnostics/godot-export-preflight.log
           set +e
-          godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build001.apk > diagnostics/godot-android-export.log 2>&1
+          godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build002.apk > diagnostics/godot-android-export.log 2>&1
           export_status=$?
           set -e
           echo "GODOT_EXPORT_EXIT=$export_status"
@@ -125,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vision-of-ancients-build001-diagnostics
+          name: vision-of-ancients-build002-diagnostics
           path: diagnostics/
           if-no-files-found: warn
           retention-days: 14
@@ -133,18 +133,18 @@ jobs:
       - name: Upload installable Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: vision-of-ancients-build001-android-apk
+          name: vision-of-ancients-build002-android-apk
           path: build/VisionOfAncients-Build001.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Package demo source
-        run: zip -r vision-of-ancients-build001-source.zip . -x ".git/*" ".godot/*" "build/*"
+        run: zip -r vision-of-ancients-build002-source.zip . -x ".git/*" ".godot/*" "build/*"
 
       - name: Upload source demo
         uses: actions/upload-artifact@v4
         with:
-          name: vision-of-ancients-build001-source
+          name: vision-of-ancients-build002-source
           path: vision-of-ancients-build001-source.zip
           if-no-files-found: error
           retention-days: 14
