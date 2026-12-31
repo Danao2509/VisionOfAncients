@@ -7,6 +7,8 @@ on:
       - ".github/build-request"
       - "scripts/main.gd"
       - "scenes/main.tscn"
+      - "project.godot"
+      - "icon.svg"
 
 jobs:
   build:
