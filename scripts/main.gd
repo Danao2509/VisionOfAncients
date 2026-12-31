@@ -126,7 +126,6 @@ func _build_imported_world() -> void:
     if imported_scene != null:
         var environment_instance := imported_scene.instantiate()
         environment_instance.name = "Higgsfield_Valclair_3D"
-        environment_instance.rotation_degrees.x = 90.0
         terrain_root.add_child(environment_instance)
 
 func _build_world() -> void:
