@@ -69,14 +69,43 @@ jobs:
             exit 1
           fi
 
-      - name: Export Android APK
+      - name: Internal Android export diagnostic
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build
-          godot --headless --editor --path . --quit --verbose 2>&1 | tee godot-export-preflight.log
-          godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build001.apk 2>&1 | tee godot-android-export.log
-          test -s build/VisionOfAncients-Build001.apk
+          mkdir -p build diagnostics
+          echo "=== HOST TOOLCHAIN ===" | tee diagnostics/android-diagnostic.log
+          java -version 2>&1 | tee -a diagnostics/android-diagnostic.log
+          "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" --list_installed 2>&1 | tee -a diagnostics/android-diagnostic.log
+          echo "=== GODOT PRESET / SDK CHECKS ===" | tee -a diagnostics/android-diagnostic.log
+          godot --headless --path . --script res://tools/android_export_diagnostic.gd 2>&1 | tee -a diagnostics/android-diagnostic.log
+
+      - name: Export Android APK
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p build diagnostics
+          godot --headless --editor --path . --quit --verbose > diagnostics/godot-export-preflight.log 2>&1
+          preflight_status=$?
+          echo "GODOT_PREFLIGHT_EXIT=$preflight_status"
+          cat diagnostics/godot-export-preflight.log
+          godot --headless --verbose --path . --export-debug "Android Debug" build/VisionOfAncients-Build001.apk > diagnostics/godot-android-export.log 2>&1
+          export_status=$?
+          echo "GODOT_EXPORT_EXIT=$export_status"
+          cat diagnostics/godot-android-export.log
+          if [ "$preflight_status" -ne 0 ] || [ "$export_status" -ne 0 ] || [ ! -s build/VisionOfAncients-Build001.apk ]; then
+            echo "APK export failed; diagnostic logs will be uploaded."
+            exit 1
+          fi
+
+      - name: Upload internal diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-of-ancients-build001-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload installable Android APK
         uses: actions/upload-artifact@v4
