@@ -25,7 +25,10 @@ var mats: Dictionary = {}
 
 func _ready() -> void:
     _make_materials()
-    _build_world()
+    if ResourceLoader.exists("res://assets/valclair.glb"):
+        _build_imported_world()
+    else:
+        _build_world()
     _build_camera()
     _build_units()
     _build_ui()
@@ -107,6 +110,23 @@ func _sphere(parent: Node3D, name: String, radius: float, pos: Vector3, material
     item.position = pos
     parent.add_child(item)
     return item
+
+
+func _build_imported_world() -> void:
+    terrain_root = Node3D.new()
+    terrain_root.name = "Valclair_Higgsfield_Environment"
+    add_child(terrain_root)
+    unit_root = Node3D.new()
+    unit_root.name = "Tactical_Units"
+    add_child(unit_root)
+    grid_root = Node3D.new()
+    grid_root.name = "Tactical_Grid_Overlay"
+    add_child(grid_root)
+    var imported_scene: PackedScene = load("res://assets/valclair.glb") as PackedScene
+    if imported_scene != null:
+        var environment_instance := imported_scene.instantiate()
+        environment_instance.name = "Higgsfield_Valclair_3D"
+        terrain_root.add_child(environment_instance)
 
 func _build_world() -> void:
     terrain_root = Node3D.new()
