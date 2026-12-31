@@ -118,7 +118,7 @@ jobs:
           set -e
           echo "GODOT_EXPORT_EXIT=$export_status"
           cat diagnostics/godot-android-export.log
-          if [ "$preflight_status" -ne 0 ] || [ "$export_status" -ne 0 ] || [ ! -s build/VisionOfAncients-Build001.apk ]; then
+          if [ "$preflight_status" -ne 0 ] || [ "$export_status" -ne 0 ] || [ ! -s build/VisionOfAncients-Build002.apk ]; then
             echo "APK export failed; diagnostic logs will be uploaded."
             exit 1
           fi
@@ -136,7 +136,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vision-of-ancients-build002-android-apk
-          path: build/VisionOfAncients-Build001.apk
+          path: build/VisionOfAncients-Build002.apk
           if-no-files-found: error
           retention-days: 14
 
