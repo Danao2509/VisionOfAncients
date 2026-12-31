@@ -149,6 +149,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vision-of-ancients-build002-source
-          path: vision-of-ancients-build001-source.zip
+          path: vision-of-ancients-build002-source.zip
           if-no-files-found: error
           retention-days: 14
