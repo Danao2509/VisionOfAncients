@@ -1,239 +1,457 @@
-extends Node2D
+extends Node3D
 
-# Build 001: original, procedural prototype. No third-party game assets.
-const W := 960.0
-const H := 540.0
-const TW := 64.0
-const TH := 32.0
-var mode := "village"
-var player := Vector2(480, 300)
-var target := Vector2(480, 300)
-var moving := false
+const GRID_W := 12
+const GRID_H := 10
+const CELL := 1.0
+const VIEW_W := 960.0
+const VIEW_H := 540.0
+
+var camera: Camera3D
+var ui_status: Label
+var ui_title: Label
+var battle_button: Button
+var attack_button: Button
+var end_button: Button
+var reset_button: Button
 var units: Array[Dictionary] = []
 var selected := 0
 var actions := 2
-var message := "Bienvenue à Valclair. Explore le village !"
-var font: Font
+var mode := "battle"
+var message := "Valclair — sélectionne un héros puis une case bleue."
+var grid_root: Node3D
+var unit_root: Node3D
+var terrain_root: Node3D
+var mats: Dictionary = {}
 
 func _ready() -> void:
-    font = ThemeDB.fallback_font
-    reset_battle()
+    _make_materials()
+    _build_world()
+    _build_camera()
+    _build_units()
+    _build_ui()
+    _refresh_grid()
+    _refresh_ui()
 
-func _process(delta: float) -> void:
-    if mode == "village" and moving:
-        var d := target - player
-        if d.length() < 5:
-            moving = false
-        else:
-            player += d.normalized() * 185.0 * delta
-    queue_redraw()
+func _make_materials() -> void:
+    mats = {
+        "grass": _mat(Color("#596b3c")),
+        "grass_light": _mat(Color("#74834b")),
+        "path": _mat(Color("#8c7654")),
+        "stone": _mat(Color("#8a806b")),
+        "stone_light": _mat(Color("#b2a58a")),
+        "stone_dark": _mat(Color("#5d574d")),
+        "wood": _mat(Color("#67442b")),
+        "wood_light": _mat(Color("#987044")),
+        "roof": _mat(Color("#74443a")),
+        "roof_blue": _mat(Color("#405b70")),
+        "foliage": _mat(Color("#3c613d")),
+        "foliage_gold": _mat(Color("#9b7938")),
+        "hero": _mat(Color("#c49b58")),
+        "hero_blue": _mat(Color("#668fa8")),
+        "enemy": _mat(Color("#7d4d43")),
+        "skin": _mat(Color("#d9b18a")),
+        "iron": _mat(Color("#353b3d"), 0.42, 0.55),
+        "gold": _mat(Color("#d5b45e"), 0.4, 0.35),
+        "move": _mat(Color(0.05, 0.42, 0.95, 0.56), 0.35, 0.1, true),
+        "attack": _mat(Color(0.63, 0.12, 0.83, 0.58), 0.35, 0.1, true)
+    }
 
-func _draw() -> void:
-    draw_rect(Rect2(0, 0, W, H), Color("#17242a"))
-    if mode == "village":
-        draw_village()
-    else:
-        draw_battle()
-    draw_rect(Rect2(0, 0, W, 66), Color("#101a22"))
-    draw_string(font, Vector2(22, 29), "VISION OF ANCIENTS  •  BUILD 001", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e9d39a"))
-    draw_string(font, Vector2(22, 51), message, HORIZONTAL_ALIGNMENT_LEFT, 680, 11, Color("#d5dfd4"))
-    button(Rect2(790, 12, 150, 40), "ALLER AU COMBAT" if mode == "village" else "RETOUR AU VILLAGE", Color("#9b7846"))
-    if mode == "village":
-        draw_circle(Vector2(90, 435), 48, Color(0.04, 0.08, 0.1, 0.48))
-        draw_circle(Vector2(90, 435), 17, Color("#e8d39b"))
-        draw_string(font, Vector2(150, 475), "Touche le sol pour marcher", HORIZONTAL_ALIGNMENT_LEFT, 300, 11, Color("#f0e5c7"))
-    else:
-        draw_rect(Rect2(0, 492, W, 48), Color("#101a22"))
+func _mat(color: Color, roughness := 0.86, metallic := 0.0, transparent := false) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = roughness
+    material.metallic = metallic
+    if transparent:
+        material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    return material
+
+func _box(parent: Node3D, name: String, size: Vector3, pos: Vector3, material: Material, bevel := 0.0) -> MeshInstance3D:
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    var item := MeshInstance3D.new()
+    item.name = name
+    item.mesh = mesh
+    item.material_override = material
+    item.position = pos
+    parent.add_child(item)
+    if bevel > 0.0:
+        var bevel_mesh := mesh
+        item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    return item
+
+func _cylinder(parent: Node3D, name: String, radius: float, height: float, pos: Vector3, material: Material) -> MeshInstance3D:
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = radius
+    mesh.bottom_radius = radius
+    mesh.height = height
+    mesh.radial_segments = 12
+    var item := MeshInstance3D.new()
+    item.name = name
+    item.mesh = mesh
+    item.material_override = material
+    item.position = pos
+    parent.add_child(item)
+    return item
+
+func _sphere(parent: Node3D, name: String, radius: float, pos: Vector3, material: Material) -> MeshInstance3D:
+    var mesh := SphereMesh.new()
+    mesh.radius = radius
+    mesh.height = radius * 2.0
+    mesh.radial_segments = 16
+    mesh.rings = 8
+    var item := MeshInstance3D.new()
+    item.name = name
+    item.mesh = mesh
+    item.material_override = material
+    item.position = pos
+    parent.add_child(item)
+    return item
+
+func _build_world() -> void:
+    terrain_root = Node3D.new()
+    terrain_root.name = "Valclair_3D_Terrain"
+    add_child(terrain_root)
+    unit_root = Node3D.new()
+    unit_root.name = "Tactical_Units"
+    add_child(unit_root)
+    grid_root = Node3D.new()
+    grid_root.name = "Tactical_Grid_Overlay"
+    add_child(grid_root)
+
+    var ground := _box(terrain_root, "Autumn_ground", Vector3(15.0, 0.35, 13.0), Vector3(0, -0.24, 0), mats.grass, 0.0)
+    for z in range(GRID_H):
+        for x in range(GRID_W):
+            var h := _height_for(Vector2i(x, z))
+            var wx := float(x) - 5.5
+            var wz := float(z) - 4.5
+            var path_tile := (x >= 4 and x <= 7 and z >= 3 and z <= 6) or (z == 7 and x >= 2 and x <= 9)
+            var tile_mat: Material = mats.path if path_tile else (mats.grass_light if (x + z) % 4 == 0 else mats.grass)
+            if h > 0.0:
+                _box(terrain_root, "Raised_stone_%d_%d" % [x,z], Vector3(0.98, h, 0.98), Vector3(wx, h * 0.5 - 0.04, wz), mats.stone_dark, 0.0)
+            _box(terrain_root, "Tile_%d_%d" % [x,z], Vector3(0.96, 0.12, 0.96), Vector3(wx, h + 0.02, wz), tile_mat, 0.0)
+
+    _build_keep()
+    _build_houses()
+    _build_trees()
+    _build_stairs()
+    _build_lighting()
+
+func _height_for(cell: Vector2i) -> float:
+    if cell.x >= 7 and cell.x <= 9 and cell.y >= 2 and cell.y <= 4:
+        return 2.35
+    if cell.x >= 3 and cell.x <= 8 and cell.y >= 2 and cell.y <= 6:
+        return 1.25
+    return 0.0
+
+func _build_keep() -> void:
+    # Stone keep, crenellated parapets and a raised timber walk, echoing the reference image.
+    for x in range(3, 9):
+        for z in range(2, 7):
+            var h := _height_for(Vector2i(x,z))
+            if h > 0.0:
+                var wx := float(x) - 5.5
+                var wz := float(z) - 4.5
+                _box(terrain_root, "Keep_top_%d_%d" % [x,z], Vector3(0.96, 0.10, 0.96), Vector3(wx, h + 0.10, wz), mats.stone_light, 0.0)
+    # Front parapet
+    for x in range(3, 9):
+        var wx := float(x) - 5.5
+        _box(terrain_root, "Front_battlement_%d" % x, Vector3(0.72, 0.72, 0.30), Vector3(wx, 2.02, 2.35), mats.stone, 0.0)
+    for z in range(2, 6):
+        var wz := float(z) - 4.5
+        _box(terrain_root, "Right_battlement_%d" % z, Vector3(0.30, 0.72, 0.72), Vector3(2.95, 2.02, wz), mats.stone, 0.0)
+    # Four corner turrets
+    for p in [Vector2(-2.8,-2.8), Vector2(2.8,-2.8), Vector2(-2.8,2.8), Vector2(2.8,2.8)]:
+        _box(terrain_root, "Turret_body", Vector3(0.95, 2.45, 0.95), Vector3(p.x, 1.15, p.y), mats.stone_light, 0.0)
+        _box(terrain_root, "Turret_cap", Vector3(1.08, 0.25, 1.08), Vector3(p.x, 2.50, p.y), mats.wood, 0.0)
+        var roof_mesh := CylinderMesh.new()
+        roof_mesh.top_radius = 0.0
+        roof_mesh.bottom_radius = 0.70
+        roof_mesh.height = 0.90
+        roof_mesh.radial_segments = 4
+        var roof := MeshInstance3D.new()
+        roof.name = "Turret_roof"
+        roof.mesh = roof_mesh
+        roof.material_override = mats.roof
+        roof.position = Vector3(p.x, 3.08, p.y)
+        roof.rotation.y = PI / 4.0
+        terrain_root.add_child(roof)
+    # Timber upper deck
+    _box(terrain_root, "Upper_wood_deck", Vector3(2.9, 0.16, 2.1), Vector3(1.7, 2.48, -1.65), mats.wood_light, 0.0)
+    for i in range(7):
+        _box(terrain_root, "Deck_plank_%d" % i, Vector3(2.8, 0.025, 0.035), Vector3(1.7, 2.58, -2.55 + float(i) * 0.30), mats.wood, 0.0)
+    # Small masonry buttresses
+    for x in [-1.8, -0.8, 0.2, 1.2]:
+        _box(terrain_root, "Wall_buttress", Vector3(0.22, 1.35, 0.25), Vector3(x, 0.70, 1.72), mats.stone_light, 0.0)
+
+func _build_houses() -> void:
+    _house(Vector3(-5.0, 0.0, -1.8), mats.roof)
+    _house(Vector3(5.1, 0.0, 3.1), mats.roof_blue)
+    _house(Vector3(-4.9, 0.0, 3.2), mats.wood_light)
+
+func _house(pos: Vector3, roof_material: Material) -> void:
+    _box(terrain_root, "House_walls", Vector3(1.9, 1.45, 1.65), pos + Vector3(0, 0.72, 0), mats.stone_light, 0.0)
+    _box(terrain_root, "House_roof", Vector3(2.25, 0.22, 1.95), pos + Vector3(0, 1.58, 0), roof_material, 0.0)
+    _box(terrain_root, "House_door", Vector3(0.42, 0.78, 0.06), pos + Vector3(0, 0.40, 0.84), mats.wood, 0.0)
+    _box(terrain_root, "House_window_left", Vector3(0.22, 0.30, 0.05), pos + Vector3(-0.55, 0.88, 0.84), mats.iron, 0.0)
+    _box(terrain_root, "House_window_right", Vector3(0.22, 0.30, 0.05), pos + Vector3(0.55, 0.88, 0.84), mats.iron, 0.0)
+
+func _build_trees() -> void:
+    for p in [Vector2(-6.0,-3.8), Vector2(-6.2,2.4), Vector2(5.9,-3.8), Vector2(6.2,4.2), Vector2(-3.8,4.5)]:
+        _cylinder(terrain_root, "Tree_trunk", 0.16, 1.25, Vector3(p.x, 0.62, p.y), mats.wood)
+        _sphere(terrain_root, "Autumn_canopy", 0.82, Vector3(p.x, 1.55, p.y), mats.foliage_gold)
+        _sphere(terrain_root, "Canopy_shadow", 0.58, Vector3(p.x + 0.38, 1.42, p.y - 0.20), mats.foliage)
+
+func _build_stairs() -> void:
+    for i in range(5):
+        var x := -1.0 + float(i) * 0.30
+        var y := 0.18 + float(i) * 0.24
+        _box(terrain_root, "Stone_stair_%d" % i, Vector3(1.25, 0.34, 0.58), Vector3(x, y, 2.05 - float(i) * 0.16), mats.stone_light, 0.0)
+    # Timber bridge between the high deck and the keep.
+    _box(terrain_root, "Wooden_bridge", Vector3(1.05, 0.14, 1.75), Vector3(1.65, 2.40, -0.10), mats.wood_light, 0.0)
+
+func _build_lighting() -> void:
+    var world := WorldEnvironment.new()
+    var env := Environment.new()
+    env.background_mode = Environment.BG_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color("#b7c0b0")
+    env.ambient_light_energy = 0.55
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    world.environment = env
+    add_child(world)
+    var sun := DirectionalLight3D.new()
+    sun.name = "Warm_afternoon_sun"
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_energy = 1.35
+    sun.shadow_enabled = true
+    add_child(sun)
+
+func _build_camera() -> void:
+    camera = Camera3D.new()
+    camera.name = "Isometric_camera"
+    camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+    camera.size = 15.5
+    camera.position = Vector3(12.5, 14.5, 15.0)
+    camera.look_at(Vector3(0.0, 1.0, 0.0), Vector3.UP)
+    add_child(camera)
+    camera.current = true
+
+func _build_units() -> void:
+    _add_unit("Aren", 0, Vector2i(4,5), 34, 34, mats.hero)
+    _add_unit("Lyra", 0, Vector2i(5,4), 26, 26, mats.hero_blue)
+    _add_unit("Borin", 0, Vector2i(3,5), 40, 40, mats.wood_light)
+    _add_unit("Pillard", 1, Vector2i(8,3), 24, 24, mats.enemy)
+    _add_unit("Rôdeur", 1, Vector2i(9,5), 28, 28, mats.enemy)
+    _add_unit("Brute", 1, Vector2i(7,6), 36, 36, mats.enemy)
+
+func _add_unit(unit_name: String, team: int, cell: Vector2i, hp: int, max_hp: int, body_material: Material) -> void:
+    var actor := Node3D.new()
+    actor.name = unit_name
+    unit_root.add_child(actor)
+    var h := _height_for(cell)
+    var pos := _cell_world(cell)
+    actor.position = Vector3(pos.x, h + 0.16, pos.z)
+    _cylinder(actor, "Base", 0.30, 0.12, Vector3(0, 0.06, 0), mats.gold if team == 0 else mats.iron)
+    _cylinder(actor, "Body", 0.22, 0.62, Vector3(0, 0.42, 0), body_material)
+    _sphere(actor, "Head", 0.19, Vector3(0, 0.86, 0), mats.skin)
+    _cylinder(actor, "Helmet", 0.22, 0.13, Vector3(0, 1.02, 0), mats.gold if team == 0 else mats.iron)
+    _box(actor, "Sword", Vector3(0.07, 0.66, 0.08), Vector3(0.34, 0.43, 0), mats.iron, 0.0)
+    units.append({"name":unit_name, "team":team, "cell":cell, "hp":hp, "max_hp":max_hp, "atk":9 if team == 0 else 7, "node":actor, "alive":true})
+
+func _cell_world(cell: Vector2i) -> Vector3:
+    return Vector3(float(cell.x) - 5.5, 0.0, float(cell.y) - 4.5)
+
+func _build_ui() -> void:
+    var layer := CanvasLayer.new()
+    layer.name = "HUD"
+    add_child(layer)
+    var panel := ColorRect.new()
+    panel.color = Color(0.035, 0.055, 0.07, 0.88)
+    panel.position = Vector2(0, 0)
+    panel.size = Vector2(VIEW_W, 66)
+    layer.add_child(panel)
+    ui_title = Label.new()
+    ui_title.position = Vector2(20, 7)
+    ui_title.size = Vector2(700, 27)
+    ui_title.text = "VISION OF ANCIENTS  •  VALCLAIR"
+    ui_title.add_theme_font_size_override("font_size", 19)
+    ui_title.add_theme_color_override("font_color", Color("#f0d7a1"))
+    layer.add_child(ui_title)
+    ui_status = Label.new()
+    ui_status.position = Vector2(20, 34)
+    ui_status.size = Vector2(700, 24)
+    ui_status.text = message
+    ui_status.add_theme_font_size_override("font_size", 12)
+    ui_status.add_theme_color_override("font_color", Color("#e4e6d9"))
+    layer.add_child(ui_status)
+    battle_button = Button.new()
+    battle_button.position = Vector2(785, 12)
+    battle_button.size = Vector2(155, 42)
+    battle_button.text = "RETOUR AU VILLAGE" if mode == "battle" else "ALLER AU COMBAT"
+    battle_button.pressed.connect(_toggle_mode)
+    layer.add_child(battle_button)
+    var bottom := ColorRect.new()
+    bottom.color = Color(0.035, 0.055, 0.07, 0.92)
+    bottom.position = Vector2(0, 486)
+    bottom.size = Vector2(VIEW_W, 54)
+    layer.add_child(bottom)
+    var unit_label := Label.new()
+    unit_label.name = "UnitLabel"
+    unit_label.position = Vector2(18, 497)
+    unit_label.size = Vector2(470, 32)
+    unit_label.add_theme_font_size_override("font_size", 15)
+    unit_label.add_theme_color_override("font_color", Color("#f1e4c4"))
+    layer.add_child(unit_label)
+    attack_button = Button.new()
+    attack_button.position = Vector2(520, 494)
+    attack_button.size = Vector2(118, 38)
+    attack_button.text = "ATTAQUER"
+    attack_button.pressed.connect(_attack)
+    layer.add_child(attack_button)
+    end_button = Button.new()
+    end_button.position = Vector2(646, 494)
+    end_button.size = Vector2(128, 38)
+    end_button.text = "FIN DU TOUR"
+    end_button.pressed.connect(_enemy_turn)
+    layer.add_child(end_button)
+    reset_button = Button.new()
+    reset_button.position = Vector2(782, 494)
+    reset_button.size = Vector2(158, 38)
+    reset_button.text = "RECOMMENCER"
+    reset_button.pressed.connect(_reset_battle)
+    layer.add_child(reset_button)
+
+func _refresh_ui() -> void:
+    if ui_status:
+        ui_status.text = message
+    if battle_button:
+        battle_button.text = "RETOUR AU VILLAGE" if mode == "battle" else "ALLER AU COMBAT"
+    var label := get_node_or_null("HUD/UnitLabel") as Label
+    if label and units.size() > 0:
         var u: Dictionary = units[selected]
-        draw_string(font, Vector2(18, 521), "%s  PV %d/%d  •  Actions : %d" % [u.name, u.hp, u.max_hp, actions], HORIZONTAL_ALIGNMENT_LEFT, 400, 13, Color("#f3e7c7"))
-        button(Rect2(510, 498, 120, 34), "ATTAQUER", Color("#a65a4e"))
-        button(Rect2(642, 498, 120, 34), "FIN DU TOUR", Color("#577d91"))
-        button(Rect2(774, 498, 165, 34), "RECOMMENCER", Color("#6c6d58"))
+        label.text = "%s   PV %d/%d   •   Actions : %d" % [u.name, u.hp, u.max_hp, actions]
+    if attack_button:
+        attack_button.disabled = actions <= 0
 
-func iso(x: float, y: float) -> Vector2:
-    return Vector2(480 + (x-y)*TW*0.5, 245 + (x+y)*TH*0.5)
+func _toggle_mode() -> void:
+    mode = "village" if mode == "battle" else "battle"
+    message = "Valclair est sous la menace. Prépare tes héros !" if mode == "village" else "La garnison ennemie bloque le passage !"
+    _refresh_grid()
+    _refresh_ui()
 
-func diamond(p: Vector2, color: Color) -> void:
-    var pts := PackedVector2Array([p+Vector2(0,-16), p+Vector2(32,0), p+Vector2(0,16), p+Vector2(-32,0)])
-    draw_colored_polygon(pts, color)
-    draw_polyline(PackedVector2Array([pts[0],pts[1],pts[2],pts[3],pts[0]]), Color("#263c35"), 1.0, true)
+func _refresh_grid() -> void:
+    for child in grid_root.get_children():
+        child.queue_free()
+    if mode != "battle" or units.is_empty():
+        return
+    var origin: Vector2i = units[selected].cell
+    for z in range(GRID_H):
+        for x in range(GRID_W):
+            var cell := Vector2i(x,z)
+            var distance := abs(x-origin.x) + abs(z-origin.y)
+            var idx := _unit_at(cell)
+            var is_enemy := idx >= 0 and units[idx].team == 1
+            if distance <= 3 and idx < 0:
+                _box(grid_root, "Move_%d_%d" % [x,z], Vector3(0.90, 0.035, 0.90), Vector3(float(x)-5.5, _height_for(cell)+0.13, float(z)-4.5), mats.move, 0.0)
+            elif is_enemy and distance <= 1:
+                _box(grid_root, "Attack_%d_%d" % [x,z], Vector3(0.90, 0.04, 0.90), Vector3(float(x)-5.5, _height_for(cell)+0.15, float(z)-4.5), mats.attack, 0.0)
 
-func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
-    var pts := PackedVector2Array()
-    for i in range(24):
-        var a := TAU * float(i) / 24.0
-        pts.append(center + Vector2(cos(a)*radii.x, sin(a)*radii.y))
-    draw_colored_polygon(pts, color)
-
-func village_person(p: Vector2, color: Color, label: String) -> void:
-    draw_ellipse(p+Vector2(0,12), Vector2(12,5), Color(0,0,0,0.28))
-    draw_rect(Rect2(p+Vector2(-7,-3), Vector2(14,18)), color)
-    draw_rect(Rect2(p+Vector2(-6,-17), Vector2(12,13)), Color("#e8b88b"))
-    draw_rect(Rect2(p+Vector2(-7,-19), Vector2(14,5)), Color("#513b32"))
-    draw_string(font, p+Vector2(-22,30), label, HORIZONTAL_ALIGNMENT_CENTER, 44, 10, Color("#fff3d4"))
-
-func draw_village() -> void:
-    for y in range(12):
-        for x in range(16):
-            var p := iso(x-2, y-1)
-            var c := Color("#47794a") if (x+y)%3 else Color("#508451")
-            if x >= 6 and x <= 9 or y >= 5 and y <= 7:
-                c = Color("#9b895e")
-            diamond(p, c)
-    for p in [iso(1,2), iso(2,9), iso(11,2), iso(12,9), iso(4,1), iso(9,10)]:
-        draw_rect(Rect2(p+Vector2(-5,-28), Vector2(10,30)), Color("#725039"))
-        draw_circle(p+Vector2(0,-40), 19, Color("#214d39"))
-        draw_circle(p+Vector2(-10,-34), 12, Color("#326846"))
-        draw_circle(p+Vector2(10,-34), 12, Color("#3c7650"))
-    house(iso(3,3), Color("#a85c42"))
-    house(iso(11,3), Color("#557ca2"))
-    house(iso(4,9), Color("#b28a4e"))
-    draw_ellipse(iso(7,6)+Vector2(0,12), Vector2(31,13), Color("#665b48"))
-    draw_ellipse(iso(7,6)+Vector2(0,7), Vector2(25,9), Color("#609eaa"))
-    village_person(Vector2(390,235), Color("#e4c078"), "Mira")
-    village_person(Vector2(610,300), Color("#8db8c8"), "Eldan")
-    village_person(player, Color("#e7e4d6"), "Toi")
-    draw_string(font, Vector2(350,98), "VALCLAIR  •  VILLAGE", HORIZONTAL_ALIGNMENT_CENTER, 260, 17, Color("#fff0c8"))
-
-func house(p: Vector2, wall: Color) -> void:
-    var b := p+Vector2(0,-8)
-    draw_colored_polygon(PackedVector2Array([b+Vector2(-34,-20),b+Vector2(0,-36),b+Vector2(30,-20),b+Vector2(0,-3)]), wall.lightened(0.12))
-    draw_colored_polygon(PackedVector2Array([b+Vector2(-34,-20),b+Vector2(0,-3),b+Vector2(0,30),b+Vector2(-34,10)]), wall.darkened(0.12))
-    draw_colored_polygon(PackedVector2Array([b+Vector2(0,-3),b+Vector2(30,-20),b+Vector2(30,10),b+Vector2(0,30)]), wall.darkened(0.28))
-    draw_colored_polygon(PackedVector2Array([b+Vector2(-39,-21),b+Vector2(-4,-54),b+Vector2(35,-21),b+Vector2(0,-5)]), Color("#704039"))
-
-func reset_battle() -> void:
-    units = [
-        {"name":"Aren","team":0,"cell":Vector2i(2,6),"hp":32,"max_hp":32,"atk":10,"color":Color("#e4dfd1"),"alive":true},
-        {"name":"Lyra","team":0,"cell":Vector2i(2,7),"hp":25,"max_hp":25,"atk":8,"color":Color("#8cc5d0"),"alive":true},
-        {"name":"Borin","team":0,"cell":Vector2i(1,7),"hp":38,"max_hp":38,"atk":7,"color":Color("#d4ad70"),"alive":true},
-        {"name":"Loup gris","team":1,"cell":Vector2i(8,3),"hp":22,"max_hp":22,"atk":7,"color":Color("#a5a9a0"),"alive":true},
-        {"name":"Loup gris","team":1,"cell":Vector2i(9,4),"hp":22,"max_hp":22,"atk":7,"color":Color("#a5a9a0"),"alive":true},
-        {"name":"Rôdeur","team":1,"cell":Vector2i(8,6),"hp":28,"max_hp":28,"atk":8,"color":Color("#a66b56"),"alive":true}
-    ]
-    selected = 0
-    actions = 2
-
-func cell_pos(c: Vector2i) -> Vector2:
-    return Vector2(480 + (c.x-c.y)*27, 170 + (c.x+c.y)*14)
-
-func draw_battle() -> void:
-    draw_rect(Rect2(0,70,W,470), Color("#253c35"))
-    for y in range(10):
-        for x in range(12):
-            diamond(cell_pos(Vector2i(x,y)), Color("#567b50") if (x+y)%2==0 else Color("#4d7049"))
+func _unit_at(cell: Vector2i) -> int:
     for i in range(units.size()):
-        var u: Dictionary = units[i]
-        if not u.alive:
-            continue
-        var p := cell_pos(u.cell)
-        draw_ellipse(p+Vector2(0,9), Vector2(15,6), Color(0,0,0,0.35))
-        if i == selected:
-            draw_circle(p+Vector2(0,-8), 19, Color("#f3d66f"))
-        draw_rect(Rect2(p+Vector2(-8,-21), Vector2(16,26)), u.color.darkened(0.12))
-        draw_rect(Rect2(p+Vector2(-6,-33), Vector2(12,12)), Color("#e8b98d"))
-        draw_rect(Rect2(p+Vector2(-17,15), Vector2(34,4)), Color("#392f2a"))
-        draw_rect(Rect2(p+Vector2(-17,15), Vector2(34.0*float(u.hp)/float(u.max_hp),4)), Color("#79c66c") if u.team==0 else Color("#d66c61"))
-        draw_string(font, p+Vector2(-34,31), u.name, HORIZONTAL_ALIGNMENT_CENTER, 68, 9, Color("#fff1d2"))
-    draw_string(font, Vector2(335,95), "CLAIRIÈRE DES VEILLEURS", HORIZONTAL_ALIGNMENT_CENTER, 300, 16, Color("#fff0c8"))
-    draw_string(font, Vector2(20,124), "Sélectionne un allié, puis une case ou un ennemi adjacent.", HORIZONTAL_ALIGNMENT_LEFT, 500, 12, Color("#e0e9d8"))
-
-func button(r: Rect2, label: String, color: Color) -> void:
-    draw_rect(r, color)
-    draw_rect(r, Color("#e5d7b4"), false, 1.0)
-    draw_string(font, r.position+Vector2(8,r.size.y*0.65), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x-16, 11, Color("#fff4d8"))
-
-func unit_at(c: Vector2i) -> int:
-    for i in range(units.size()):
-        if units[i].alive and units[i].cell == c:
+        if units[i].alive and units[i].cell == cell:
             return i
     return -1
 
-func screen_cell(p: Vector2) -> Vector2i:
-    var best := Vector2i(-1,-1)
-    var dist := 99999.0
-    for y in range(10):
-        for x in range(12):
-            var d := p.distance_to(cell_pos(Vector2i(x,y)))
-            if d < dist:
-                dist = d
-                best = Vector2i(x,y)
-    return best if dist < 34 else Vector2i(-1,-1)
+func _screen_to_cell(screen_pos: Vector2) -> Vector2i:
+    var ray_origin := camera.project_ray_origin(screen_pos)
+    var ray_dir := camera.project_ray_normal(screen_pos)
+    var best_cell := Vector2i(-1,-1)
+    var best_distance := INF
+    for z in range(GRID_H):
+        for x in range(GRID_W):
+            var cell := Vector2i(x,z)
+            var plane := Plane(Vector3.UP, _height_for(cell) + 0.10)
+            var hit = plane.intersects_ray(ray_origin, ray_dir)
+            if hit is Vector3:
+                var wp: Vector3 = hit
+                var center := _cell_world(cell)
+                if abs(wp.x-center.x) <= 0.48 and abs(wp.z-center.z) <= 0.48:
+                    var distance := ray_origin.distance_to(wp)
+                    if distance < best_distance:
+                        best_distance = distance
+                        best_cell = cell
+    return best_cell
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch and event.pressed:
-        handle_press(event.position)
+        _handle_tap(event.position)
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        handle_press(event.position)
+        _handle_tap(event.position)
 
-func handle_press(p: Vector2) -> void:
-    if p.x > 785 and p.y < 60:
-        mode = "battle" if mode == "village" else "village"
-        message = "La clairière est infestée de créatures !" if mode == "battle" else "Tu es de retour à Valclair."
+func _handle_tap(pos: Vector2) -> void:
+    if mode != "battle" or pos.y < 66.0 or pos.y > 485.0:
         return
-    if mode == "village":
-        target = p
-        moving = true
-        if p.x > 750 and p.y > 450:
-            message = "Mira : La forêt est devenue dangereuse. Prudence !"
+    var cell := _screen_to_cell(pos)
+    if cell.x < 0:
         return
-    if p.y > 490:
-        if p.x > 770:
-            reset_battle()
-            message = "Combat réinitialisé."
-        elif p.x > 640:
-            enemy_turn()
-        elif p.x > 500:
-            attack()
-        return
-    var c := screen_cell(p)
-    if c.x < 0:
-        return
-    var idx := unit_at(c)
+    var idx := _unit_at(cell)
     if idx >= 0:
         if units[idx].team == 0:
             selected = idx
-            message = "%s sélectionné." % units[idx].name
+            message = "%s est sélectionné." % units[idx].name
         else:
-            attack_target(idx)
+            _attack_target(idx)
     elif actions > 0:
-        var u: Dictionary = units[selected]
-        if abs(c.x-u.cell.x)+abs(c.y-u.cell.y) <= 3 and unit_at(c) < 0:
-            units[selected].cell = c
+        var current: Vector2i = units[selected].cell
+        var distance := abs(cell.x-current.x) + abs(cell.y-current.y)
+        if distance <= 3 and _height_for(cell) <= _height_for(current) + 1.25:
+            units[selected].cell = cell
+            var p := _cell_world(cell)
+            units[selected].node.position = Vector3(p.x, _height_for(cell) + 0.16, p.z)
             actions -= 1
-            message = "Déplacement effectué."
+            message = "Déplacement tactique effectué."
+        else:
+            message = "Cette case est trop éloignée ou inaccessible."
+    _refresh_grid()
+    _refresh_ui()
 
-func attack() -> void:
-    var u: Dictionary = units[selected]
+func _attack() -> void:
+    if units.is_empty():
+        return
+    var source: Vector2i = units[selected].cell
     for i in range(units.size()):
-        if units[i].alive and units[i].team == 1 and abs(units[i].cell.x-u.cell.x)+abs(units[i].cell.y-u.cell.y) <= 1:
-            attack_target(i)
-            return
-    message = "Aucun ennemi au contact. Approche-toi !"
+        if units[i].alive and units[i].team == 1:
+            var target: Vector2i = units[i].cell
+            if abs(target.x-source.x) + abs(target.y-source.y) <= 1:
+                _attack_target(i)
+                return
+    message = "Aucun ennemi à portée."
+    _refresh_ui()
 
-func attack_target(i: int) -> void:
+func _attack_target(index: int) -> void:
     if actions <= 0:
+        message = "Plus d'action disponible."
+        _refresh_ui()
         return
-    var u: Dictionary = units[selected]
-    var e: Dictionary = units[i]
-    if abs(e.cell.x-u.cell.x)+abs(e.cell.y-u.cell.y) > 1:
+    var source: Vector2i = units[selected].cell
+    var target: Vector2i = units[index].cell
+    if abs(target.x-source.x) + abs(target.y-source.y) > 1:
         message = "La cible est trop éloignée."
+        _refresh_ui()
         return
-    units[i].hp = max(0, e.hp-int(u.atk))
-    if units[i].hp == 0:
-        units[i].alive = false
+    units[index].hp = max(0, int(units[index].hp) - int(units[selected].atk))
+    if units[index].hp == 0:
+        units[index].alive = false
+        units[index].node.visible = false
     actions -= 1
-    message = "%s inflige %d dégâts !" % [u.name,u.atk]
-    if defeated(1):
-        message = "VICTOIRE ! Les créatures sont repoussées."
+    message = "%s frappe %s !" % [units[selected].name, units[index].name]
+    if _defeated(1):
+        message = "VICTOIRE — Valclair est libérée !"
+    _refresh_grid()
+    _refresh_ui()
 
-func defeated(team: int) -> bool:
-    for u in units:
-        if u.alive and u.team == team:
-            return false
-    return true
-
-func enemy_turn() -> void:
+func _enemy_turn() -> void:
     for i in range(units.size()):
         if not units[i].alive or units[i].team != 1:
             continue
@@ -241,17 +459,37 @@ func enemy_turn() -> void:
         var best := 999
         for j in range(3):
             if units[j].alive:
-                var d: int = abs(units[i].cell.x-units[j].cell.x)+abs(units[i].cell.y-units[j].cell.y)
+                var d := abs(units[i].cell.x-units[j].cell.x) + abs(units[i].cell.y-units[j].cell.y)
                 if d < best:
                     best = d
                     nearest = j
         if nearest >= 0 and best <= 1:
-            units[nearest].hp = max(0, units[nearest].hp-int(units[i].atk))
+            units[nearest].hp = max(0, int(units[nearest].hp) - int(units[i].atk))
             if units[nearest].hp == 0:
                 units[nearest].alive = false
-    if defeated(0):
-        message = "Défaite... Recommence le combat."
+                units[nearest].node.visible = false
+    if _defeated(0):
+        message = "DÉFAITE — recommence le combat."
     else:
         actions = 2
         selected = 0
         message = "À ton tour ! Deux actions disponibles."
+    _refresh_grid()
+    _refresh_ui()
+
+func _defeated(team: int) -> bool:
+    for unit in units:
+        if unit.alive and unit.team == team:
+            return false
+    return true
+
+func _reset_battle() -> void:
+    for child in unit_root.get_children():
+        child.queue_free()
+    units.clear()
+    _build_units()
+    selected = 0
+    actions = 2
+    message = "Combat réinitialisé."
+    _refresh_grid()
+    _refresh_ui()
